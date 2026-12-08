@@ -109,7 +109,7 @@ clocktrace setup
 
 `pnpm link --global` puts the `clocktrace` command on your PATH. If pnpm says there is no global bin directory, run `pnpm setup` once, open a new terminal, and try again. Keep the folder where it is: the app and the AI app registrations point into it. If you move it, run `clocktrace setup` again. `pnpm unlink --global` in `apps/cli` removes the command.
 
-`pnpm lint` runs Biome. A `pre-push` hook runs lint, build, typecheck, and test before every push and blocks the push when one fails, or when the pushed commit is not the clean checkout; `pnpm install` turns it on (`scripts/install-hooks.sh`). The GitHub workflow runs the same gates on macOS, only when started by hand from the Actions tab.
+`pnpm lint` runs Biome. A `pre-push` hook runs lint, build, typecheck, and test before every push and blocks the push when one fails, or when the pushed commit is not the clean checkout; `pnpm install` turns it on (`scripts/install-hooks.sh`). The GitHub workflow runs the same gates on macOS on every pull request and every push to `main`, and also builds the unsigned release tarball. You can also start it by hand from the Actions tab.
 
 Run the breakdown benchmark by hand with `pnpm --filter core bench`; the target is under 2 seconds on a Mac. CI does not run it.
 
