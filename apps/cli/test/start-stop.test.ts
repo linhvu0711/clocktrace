@@ -160,6 +160,20 @@ describe("start and stop", () => {
     expect(state.running).toBe(false);
   });
 
+  it("start with a saved path gone names it and leaves launchd alone", async () => {
+    // Given: set up, the Collector stopped, and a plist whose Node is gone
+    // When
+    const { exit, output, state } = await run(
+      { installed: true, running: false, plist: null, installs: 0 },
+      start().pipe(Effect.mapError((e) => e.message)),
+      (state) => fakeLaunchd(state, { missingPath: "/gone/node" }),
+    );
+    // Then
+    expect(exit).toEqual(Exit.fail("/gone/node is gone, run clocktrace setup"));
+    expect(output).toEqual([]);
+    expect(state.running).toBe(false);
+  });
+
   it("a failed start prints the mark, the step, and the log path", async () => {
     // Given: set up, the Collector stopped, the bootstrap step fails
     // When
