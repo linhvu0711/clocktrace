@@ -281,6 +281,28 @@ describe("install cleanup (real service)", () => {
     expect(exit).toEqual(Exit.succeed({ text: "<plist/>", settings: null }));
   });
 
+  it("missingPath names the first start path that is gone", async () => {
+    // Given: a plist whose Node is gone; its entry and Helper exist
+    mkdirSync(dirname(plistPath), { recursive: true });
+    writeFileSync(plistPath, "<plist/>");
+    const entry = join(home, "main.js");
+    const helper = join(home, "helper");
+    writeFileSync(entry, "");
+    writeFileSync(helper, "");
+    const json = `{
+      "ProgramArguments": ["/gone/app", "spawn", "/gone/node", "${entry}"],
+      "EnvironmentVariables": { "CLOCKTRACE_HELPER": "${helper}" }
+    }`;
+    // When
+    const missing = await Effect.runPromise(
+      Effect.flatMap(Launchd, (l) => l.missingPath()).pipe(
+        Effect.provide(withExit(0, json)),
+      ),
+    );
+    // Then
+    expect(missing).toBe("/gone/node");
+  });
+
   it("restore writes the old plist back as it was", async () => {
     // Given: the text of a plist install would never write
     const text = "<plist><!-- an older layout --></plist>\n";

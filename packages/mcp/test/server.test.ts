@@ -1278,6 +1278,7 @@ describe("server", () => {
     // Then
     const expected = {
       collector: "running",
+      missingPath: null,
       app: "present",
       permissions: [
         {
@@ -1359,6 +1360,7 @@ describe("server", () => {
       new Launchd({
         isInstalled: () => Effect.succeed(true),
         readPlist: () => Effect.succeed(null),
+        missingPath: () => Effect.succeed(null),
         install: () => Effect.void,
         restore: () => Effect.void,
         bootstrap: () => Effect.void,
@@ -1434,6 +1436,7 @@ describe("server", () => {
     // Then
     const expected = {
       collector: "running",
+      missingPath: null,
       app: "present",
       permissions: [
         {
@@ -1522,6 +1525,7 @@ describe("server", () => {
     // Then
     const expected = {
       collector: "running",
+      missingPath: null,
       app: "missing",
       iosImport: null,
       devices: [],

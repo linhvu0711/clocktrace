@@ -24,3 +24,4 @@ It saves the new path only when that path exists and leads to the file that is r
 - An upgrade of Node needs no `setup`.
 - An upgrade of Clocktrace still does. The Collector and the MCP server would start without it, but `setup` is what copies the new `Clocktrace.app` into `~/Applications` and restarts the Collector on the new code.
 - A plist or Registration written by 0.1.3 or older keeps its Cellar paths until `setup` runs once.
+- `status` checks that the paths in the plist still exist. When one is gone it names it and says to run `clocktrace setup`, since `clocktrace start` would load the same plist.

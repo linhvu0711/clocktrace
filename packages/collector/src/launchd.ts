@@ -12,6 +12,7 @@ import {
   collectorPlist,
   InstalledPlist,
   installedPlist,
+  startPaths,
 } from "./plist.js";
 
 export const LaunchdState = Schema.Struct({
@@ -29,6 +30,7 @@ export const fakeLaunchd = (
     readonly failBootstrap?: boolean;
     readonly bootstrapStuck?: boolean;
     readonly stalledSamples?: number;
+    readonly missingPath?: string | undefined;
   },
 ): Layer.Layer<Launchd> => {
   const failed = () =>
@@ -50,6 +52,7 @@ export const fakeLaunchd = (
     new Launchd({
       isInstalled: () => Ref.get(state).pipe(Effect.map((s) => s.installed)),
       readPlist: () => Ref.get(state).pipe(Effect.map((s) => s.plist)),
+      missingPath: () => Effect.succeed(options?.missingPath ?? null),
       install: (plist) => load(installedPlist(plist)),
       restore: load,
       bootstrap: () =>
@@ -242,51 +245,76 @@ export class Launchd extends Effect.Service<Launchd>()("Launchd", {
           ),
         ),
       );
+    // The plist's text and plutil's JSON of it, or null when there is none.
+    // The file is read first so a read error keeps its own step.
+    const plistJson = () =>
+      fs.readFileString(plistPath).pipe(
+        Effect.catchIf(
+          (e) => e._tag === "SystemError" && e.reason === "NotFound",
+          () => Effect.succeed(null),
+        ),
+        Effect.mapError(
+          (e) =>
+            new LaunchdError({
+              step: `read ${plistPath}`,
+              detail: e.message,
+            }),
+        ),
+        Effect.flatMap((text) =>
+          text === null
+            ? Effect.succeed(null)
+            : Command.make("plutil", "-convert", "json", "-o", "-", "-").pipe(
+                Command.feed(text),
+                Command.string,
+                Effect.provideService(
+                  CommandExecutor.CommandExecutor,
+                  executor,
+                ),
+                Effect.mapError(
+                  (cause) =>
+                    new LaunchdError({
+                      step: "plutil",
+                      detail: String(cause),
+                    }),
+                ),
+                Effect.map((json) => ({ text, json })),
+              ),
+        ),
+      );
     return {
       isInstalled: () => fs.exists(plistPath).pipe(Effect.orDie),
-      // The file is read first so a read error keeps its own step; plutil
-      // then parses the text. The text is kept so restore can put the
-      // plist back as it was; a plist without our settings has none.
+      // The text is kept so restore can put the plist back as it was; a
+      // plist without our settings has none.
       readPlist: (): Effect.Effect<InstalledPlist | null, LaunchdError> =>
-        fs.readFileString(plistPath).pipe(
-          Effect.catchIf(
-            (e) => e._tag === "SystemError" && e.reason === "NotFound",
-            () => Effect.succeed(null),
-          ),
-          Effect.mapError(
-            (e) =>
-              new LaunchdError({
-                step: `read ${plistPath}`,
-                detail: e.message,
-              }),
-          ),
-          Effect.flatMap((text) =>
-            text === null
-              ? Effect.succeed(null)
-              : Command.make("plutil", "-convert", "json", "-o", "-", "-").pipe(
-                  Command.feed(text),
-                  Command.string,
-                  Effect.provideService(
-                    CommandExecutor.CommandExecutor,
-                    executor,
-                  ),
-                  Effect.mapError(
-                    (cause) =>
-                      new LaunchdError({
-                        step: "plutil",
-                        detail: String(cause),
-                      }),
-                  ),
-                  Effect.map((json) => ({
-                    text,
-                    settings: Option.getOrNull(
-                      Schema.decodeUnknownOption(CollectorSettingsFromJson)(
-                        json,
-                      ),
+        plistJson().pipe(
+          Effect.map((plist) =>
+            plist === null
+              ? null
+              : {
+                  text: plist.text,
+                  settings: Option.getOrNull(
+                    Schema.decodeUnknownOption(CollectorSettingsFromJson)(
+                      plist.json,
                     ),
-                  })),
-                ),
+                  ),
+                },
           ),
+        ),
+      // The first file the plist starts the Collector with that is gone, or
+      // null. One that cannot be checked counts as gone.
+      missingPath: (): Effect.Effect<string | null, LaunchdError> =>
+        plistJson().pipe(
+          Effect.flatMap((plist) =>
+            Effect.findFirst(
+              plist === null ? [] : startPaths(plist.json),
+              (path) =>
+                fs.exists(path).pipe(
+                  Effect.orElseSucceed(() => false),
+                  Effect.map((exists) => !exists),
+                ),
+            ),
+          ),
+          Effect.map(Option.getOrNull),
         ),
       bootstrap,
       bootout,

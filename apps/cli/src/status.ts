@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import {
   type App,
   type CollectorPaths,
+  collectorFix,
   type DeviceStatus,
   grantCount,
   grantWords,
@@ -90,11 +91,13 @@ const statusScreen = (
 ): ReadonlyArray<string> => {
   const granted = s.permissions.filter((p) => p.state === "granted");
   const rest = s.permissions.filter((p) => p.state !== "granted");
+  const fix = collectorFix(s);
   const collector: ReadonlyArray<Cell> = [
     span("head", "Collector"),
-    s.collector === "running"
-      ? [mark("ok", look), " running"]
-      : [mark("warn", look), " stopped · run clocktrace start"],
+    [
+      mark(fix.length === 0 ? "ok" : "warn", look),
+      ` ${[s.collector, ...fix].join(" · ")}`,
+    ],
   ];
   const permissions: ReadonlyArray<Cell> = [
     span("head", "Permissions"),
@@ -134,13 +137,14 @@ const statusScreen = (
   ];
   // Both renders share one label column, so the rows still line up.
   const groupRows = rowLines(groups, look, wrap);
-  const databaseRow = rowLines(groups, look, { overflow: "keep" }).at(-1);
+  const wholeRows = rowLines(groups, look, { overflow: "keep" });
+  const databaseRow = wholeRows.at(-1);
   const [g0, g1, gIos, gLast] =
     ios !== null
       ? [groupRows[0], groupRows[1], groupRows[2], groupRows[3]]
       : [groupRows[0], groupRows[1], undefined, groupRows[2]];
   return [
-    ...(g0 ?? []),
+    ...((s.missingPath === null ? g0 : wholeRows[0]) ?? []),
     ...(g1 ?? []),
     ...columns(
       [...granted, ...rest].map((p) => permissionRow(p, look, now)),
