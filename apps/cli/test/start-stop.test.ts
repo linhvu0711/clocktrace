@@ -205,6 +205,7 @@ describe("start and stop", () => {
         new Launchd({
           isInstalled: () => Effect.succeed(true),
           readPlist: () => Effect.succeed(null),
+          missingPath: () => Effect.succeed(null),
           install: () => Effect.void,
           restore: () => Effect.void,
           bootstrap: () => Effect.void,

@@ -97,6 +97,7 @@ describe("status", () => {
     >,
     appLayer: Layer.Layer<App> = App.Test,
     styleLayer: Layer.Layer<Style> = Style.Test,
+    launchd?: Parameters<typeof fakeLaunchd>[1],
   ) =>
     Effect.runPromise(
       Effect.gen(function* () {
@@ -108,7 +109,7 @@ describe("status", () => {
           NodeContext.layer,
           terminal.layer,
           Prompt.Default,
-          fakeLaunchd(state),
+          fakeLaunchd(state, launchd),
           helperStub(p),
           appLayer,
           styleLayer,
@@ -310,27 +311,54 @@ describe("status", () => {
     ]);
   });
 
-  it("status wraps the collector hint on a narrow terminal", async () => {
-    // Given: the collector stopped, a terminal 40 columns wide
-    await Effect.runPromise(Effect.scoped(openStore(path)));
-    // When
-    const { exit, output } = await run(
-      allGranted,
-      { installed: true, running: false, plist: null, installs: 0 },
-      status(),
-      App.Test,
-      Layer.succeed(
-        Style,
-        new Style({ color: false, unicode: true, width: 40 }),
-      ),
-    );
-    // Then
-    expect(Exit.isSuccess(exit)).toBe(true);
-    expect(output.slice(0, 2)).toEqual([
-      "Collector      ○ stopped · run",
-      "               clocktrace start",
-    ]);
-  });
+  it.each([
+    {
+      name: "stopped",
+      running: false,
+      missingPath: undefined,
+      row: [
+        "Collector      ○ stopped · run",
+        "               clocktrace start",
+      ],
+    },
+    {
+      name: "stopped with a dead path",
+      running: false,
+      missingPath: "/gone/node",
+      row: [
+        "Collector      ○ stopped · /gone/node is gone · run clocktrace setup",
+      ],
+    },
+    {
+      name: "running with a dead path",
+      running: true,
+      missingPath: "/gone/node",
+      row: [
+        "Collector      ○ running · /gone/node is gone · run clocktrace setup",
+      ],
+    },
+  ])(
+    "status says how to repair the Collector on a narrow terminal: $name",
+    async ({ running, missingPath, row }) => {
+      // Given: the collector in this state, a terminal 40 columns wide
+      await Effect.runPromise(Effect.scoped(openStore(path)));
+      // When
+      const { exit, output } = await run(
+        allGranted,
+        { installed: true, running, plist: null, installs: 0 },
+        status(),
+        App.Test,
+        Layer.succeed(
+          Style,
+          new Style({ color: false, unicode: true, width: 40 }),
+        ),
+        { missingPath },
+      );
+      // Then
+      expect(Exit.isSuccess(exit)).toBe(true);
+      expect(output.slice(0, row.length)).toEqual(row);
+    },
+  );
 
   it("status prints a database path whole on a narrow terminal", async () => {
     // Given: a database path with two spaces in a row, 40 columns
@@ -451,6 +479,7 @@ describe("status", () => {
     expect(output.length).toBe(1);
     expect(JSON.parse(output[0] ?? "")).toEqual({
       collector: "running",
+      missingPath: null,
       app: "present",
       permissions: [
         {

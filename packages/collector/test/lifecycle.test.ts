@@ -3,11 +3,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { NodeFileSystem } from "@effect/platform-node";
 import {
@@ -24,7 +27,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { App, AppError, type AppInstall, lsregisterPath } from "../src/app.js";
 import {
-  entryPath,
   fakeLaunchd,
   Launchd,
   LaunchdError,
@@ -256,28 +258,63 @@ const install = (l: Lifecycle, p: InstallProgress<never>) =>
   l.install(settings, p);
 
 describe("Lifecycle.install", () => {
-  it("install on a fresh Mac loads the Collector", async () => {
-    // Given: no agent, no App
-    // When
-    const { exit, steps, state, appCommits } = await run(fresh, install);
-    // Then
-    expect(exit).toEqual(Exit.succeed("loaded"));
-    expect(steps).toEqual(["app", "agent", "starting"]);
-    expect(state).toEqual({
-      installed: true,
-      running: true,
-      installs: 1,
-      plist: installedPlist({
-        app: "/Users/me/Applications/Clocktrace.app/Contents/MacOS/Clocktrace",
-        node: process.execPath,
-        entry: entryPath,
-        databasePath: "/data/clocktrace.db",
-        helperPath: "/stub",
-        logPath: "/Users/me/Library/Logs/clocktrace/collector.log",
+  // A Homebrew prefix whose opt link names the only Node keg.
+  const homebrewNode = (prefix: string) => {
+    const keg = join(prefix, "Cellar", "node", "26.15.0", "bin");
+    mkdirSync(keg, { recursive: true });
+    writeFileSync(join(keg, "node"), "");
+    mkdirSync(join(prefix, "opt"));
+    symlinkSync("../Cellar/node/26.15.0", join(prefix, "opt", "node"));
+    return {
+      running: join(keg, "node"),
+      saved: join(prefix, "opt", "node", "bin", "node"),
+    };
+  };
+
+  it.each([
+    {
+      from: "a Node outside Homebrew",
+      nodeIn: () => ({
+        running: "/usr/local/bin/node",
+        saved: "/usr/local/bin/node",
       }),
-    });
-    expect(appCommits).toBe(1);
-  });
+    },
+    { from: "Homebrew's Node", nodeIn: homebrewNode },
+  ])(
+    "install on a fresh Mac loads the Collector, run by $from",
+    async ({ nodeIn }) => {
+      // Given: no agent, no App
+      const prefix = realpathSync(mkdtempSync(join(tmpdir(), "clocktrace-")));
+      const node = nodeIn(prefix);
+      const execPath = process.execPath;
+      process.execPath = node.running;
+      // When
+      const { exit, steps, state, appCommits } = await run(
+        fresh,
+        install,
+      ).finally(() => {
+        process.execPath = execPath;
+        rmSync(prefix, { recursive: true, force: true });
+      });
+      // Then
+      expect(exit).toEqual(Exit.succeed("loaded"));
+      expect(steps).toEqual(["app", "agent", "starting"]);
+      expect(state).toEqual({
+        installed: true,
+        running: true,
+        installs: 1,
+        plist: installedPlist({
+          app: "/Users/me/Applications/Clocktrace.app/Contents/MacOS/Clocktrace",
+          node: node.saved,
+          entry: fileURLToPath(new URL("../src/main.js", import.meta.url)),
+          databasePath: "/data/clocktrace.db",
+          helperPath: "/stub",
+          logPath: "/Users/me/Library/Logs/clocktrace/collector.log",
+        }),
+      });
+      expect(appCommits).toBe(1);
+    },
+  );
 
   it("install again rewrites the agent and loads it", async () => {
     // Given: a running agent from an earlier install

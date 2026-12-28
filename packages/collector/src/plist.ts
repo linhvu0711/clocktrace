@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 
 export const collectorLabel = "com.clocktrace.collector";
 
@@ -52,6 +52,29 @@ export const CollectorSettingsFromJson = Schema.transform(
     encode: (settings) => ({ environment: settings }),
   },
 );
+
+const PlutilStart = Schema.Struct({
+  args: plistKey("ProgramArguments", Schema.Array(Schema.String)),
+  environment: plistKey(
+    "EnvironmentVariables",
+    Schema.Struct({ helperPath: plistKey("CLOCKTRACE_HELPER", Schema.String) }),
+  ),
+});
+
+// The files the Collector needs to start, from the same JSON: Node and the
+// entry, last in ProgramArguments in every layout, then the Helper. None for
+// a plist that is not ours.
+export const startPaths = (json: string): ReadonlyArray<string> =>
+  Option.match(
+    Schema.decodeUnknownOption(Schema.parseJson(PlutilStart))(json),
+    {
+      onNone: () => [],
+      onSome: ({ args, environment }) => [
+        ...args.slice(-2),
+        environment.helperPath,
+      ],
+    },
+  );
 
 // A plist as it sits on disk: its text, to put back as it was, and the
 // settings it holds, or null when it holds none of ours.

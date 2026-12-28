@@ -291,8 +291,10 @@ describe("App.install", () => {
     expect(statSync(mainFile).mode & 0o777).toBe(0o755);
     for (const file of appIconFiles) {
       expect(
-        readFileSync(join(appHome, "Contents", "Resources", file)),
-      ).toEqual(readFileSync(join(appIconDir, file)));
+        readFileSync(join(appHome, "Contents", "Resources", file)).equals(
+          readFileSync(join(appIconDir, file)),
+        ),
+      ).toBe(true);
     }
     const staging = `${appPath}.new`;
     expect(commands).toEqual([

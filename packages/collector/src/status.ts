@@ -57,6 +57,7 @@ export type DeviceStatus = Schema.Schema.Type<typeof DeviceStatus>;
 
 export const Status = Schema.Struct({
   collector: Schema.Literal("running", "stopped"),
+  missingPath: Schema.NullOr(Schema.String),
   app: Schema.Literal("present", "missing"),
   permissions: Schema.Array(PermissionLine),
   lastActivity: Schema.NullOr(Schema.DateTimeUtc),
@@ -107,6 +108,7 @@ export const readStatus = (): Effect.Effect<
     const store = yield* Store;
     const launchd = yield* Launchd;
     const collector = yield* launchd.state();
+    const missingPath = yield* launchd.missingPath();
     const last = yield* store.latestActivityEnd();
     const databasePath = yield* Effect.orDie(configuredDbPath);
     let iosImport: IosImport | null = null;
@@ -160,6 +162,7 @@ export const readStatus = (): Effect.Effect<
     }
     return {
       collector,
+      missingPath,
       app: picture.app,
       permissions: picture.items.map(permissionLine),
       lastActivity: Option.getOrNull(last),
@@ -168,6 +171,16 @@ export const readStatus = (): Effect.Effect<
       databasePath,
     };
   });
+
+/** What is wrong with the Collector and the command that repairs it, or nothing. `clocktrace start` loads the plist as it is, so a path in it that is gone needs `clocktrace setup`. */
+export const collectorFix = (
+  s: Pick<Status, "collector" | "missingPath">,
+): ReadonlyArray<string> =>
+  s.missingPath !== null
+    ? [`${s.missingPath} is gone`, "run clocktrace setup"]
+    : s.collector === "stopped"
+      ? ["run clocktrace start"]
+      : [];
 
 /** Said under the device rows while one syncs: Apple sends App.InFocus records hours late, sometimes more than a day (ADR 0004). */
 export const lateHint =
@@ -188,9 +201,7 @@ export const statusLines = (
 ): Effect.Effect<ReadonlyArray<string>, never, DateTime.CurrentTimeZone> =>
   Effect.gen(function* () {
     const lines = [
-      s.collector === "running"
-        ? "collector: running"
-        : "collector: stopped, run clocktrace start",
+      `collector: ${[s.collector, ...collectorFix(s)].join(", ")}`,
       ...(s.app === "missing" ? ["app: missing, run clocktrace setup"] : []),
     ];
     for (const p of s.permissions) {

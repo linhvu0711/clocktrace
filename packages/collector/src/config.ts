@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Config, type ConfigError, Effect } from "effect";
 
 import { CollectorPaths } from "./paths.js";
+import { stablePath } from "./stable-path.js";
 
 // An installed copy (the release tarball, Homebrew's libexec) keeps the Helper
 // in helper/ next to its top node_modules; a workspace build uses SwiftPM's.
@@ -14,7 +15,7 @@ export const helperPathFor = (moduleUrl: string): string => {
     ? fileURLToPath(
         new URL("../../helper/.build/release/clocktrace-helper", moduleUrl),
       )
-    : join(path.slice(0, at), "helper", "clocktrace-helper");
+    : stablePath(join(path.slice(0, at), "helper", "clocktrace-helper"));
 };
 
 const defaultHelperPath = helperPathFor(import.meta.url);
