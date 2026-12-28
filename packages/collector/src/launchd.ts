@@ -1,5 +1,4 @@
 import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { Command, CommandExecutor, FileSystem } from "@effect/platform";
 import { NodeContext } from "@effect/platform-node";
@@ -103,8 +102,6 @@ export type CollectorState = "running" | "stopped";
 
 export const stateFromPrint = (lines: ReadonlyArray<string>): CollectorState =>
   lines.some((l) => l.trim() === "state = running") ? "running" : "stopped";
-
-export const entryPath = fileURLToPath(new URL("./main.js", import.meta.url));
 
 export class Launchd extends Effect.Service<Launchd>()("Launchd", {
   effect: Effect.gen(function* () {

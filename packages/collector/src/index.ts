@@ -16,4 +16,5 @@ export * from "./plist.js";
 export * from "./register-device.js";
 export * from "./run.js";
 export * from "./run-command.js";
+export * from "./stable-path.js";
 export * from "./status.js";

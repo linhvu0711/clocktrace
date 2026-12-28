@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by ADR-0017
 ---
 
 # Hosts start our code by absolute paths, never by PATH

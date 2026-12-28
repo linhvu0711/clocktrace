@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by ADR-0017
 ---
 
 # One signed tarball on GitHub Releases, installed through Homebrew

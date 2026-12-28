@@ -1,16 +1,14 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { nodeProgram } from "@clocktrace/collector";
 import { type CommandExecutor, FileSystem } from "@effect/platform";
 import { Effect } from "effect";
 
 // A Host started from the Dock sees only the system PATH, so every
 // Registration names the running node and the bin by absolute path —
 // the same shape the launchd plist uses (ADR 0008).
-export const serverNode = process.execPath;
-
-export const serverEntry = fileURLToPath(
+export const { node: serverNode, entry: serverEntry } = nodeProgram(
   new URL("../bin/clocktrace.js", import.meta.url),
 );
 

@@ -27,7 +27,7 @@ You need [Homebrew](https://brew.sh).
 brew install linhvu0711/clocktrace/clocktrace
 ```
 
-Homebrew also installs Node. After `brew upgrade`, run `clocktrace setup` again: the Collector and the AI app registrations point at the installed version of Clocktrace and Node.
+Homebrew also installs Node. After Homebrew upgrades Clocktrace, run `clocktrace setup` again: it installs the new app and restarts the Collector on the new version. After an upgrade of Node alone, you do not need to.
 
 ## Set up
 

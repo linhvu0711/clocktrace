@@ -1,9 +1,10 @@
 import { Config, Data, Effect, Layer, Option, Schedule } from "effect";
 
 import { App } from "./app.js";
-import { entryPath, Launchd, LaunchdError } from "./launchd.js";
+import { Launchd, LaunchdError } from "./launchd.js";
 import { CollectorPaths } from "./paths.js";
 import type { CollectorSettings } from "./plist.js";
+import { nodeProgram } from "./stable-path.js";
 
 // launchctl bootstrap returns before a RunAtLoad agent has reached running,
 // so poll the state for a bounded window instead of trusting one sample.
@@ -156,8 +157,7 @@ export class Lifecycle extends Effect.Service<Lifecycle>()("Lifecycle", {
                 Effect.gen(function* () {
                   yield* launchd.install({
                     app: appMainPath,
-                    node: process.execPath,
-                    entry: entryPath,
+                    ...nodeProgram(new URL("./main.js", import.meta.url)),
                     databasePath: settings.databasePath,
                     helperPath: settings.helperPath,
                     logPath,
